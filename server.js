@@ -439,6 +439,41 @@ app.get('/api/items', requireApiKey, async (req, res) => {
   }
 });
 
+const NS_CART_SCRIPT_ID = process.env.NS_CART_SCRIPT_ID;
+const NS_CART_DEPLOY_ID = process.env.NS_CART_DEPLOY_ID || '1';
+
+const cleanId = (v) => v
+  ? String(v).replace(/%2C/g, '').replace(/,/g, '').replace(/\.00$/, '').replace('NSID', '').trim()
+  : v;
+
+app.get('/api/cart', requireApiKey, async (req, res) => {
+  const customerId = cleanId(req.query.customerId);
+  if (!customerId) return res.status(400).json({ error: 'customerId is required' });
+  const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID, customerId });
+  try {
+    return res.json(await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`));
+  } catch (err) {
+    console.error('Cart view error:', err.message);
+    return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
+  }
+});
+
+['add', 'update', 'remove', 'checkout'].forEach((action) => {
+  app.post(`/api/cart/${action}`, requireApiKey, async (req, res) => {
+    const customerId = cleanId(req.body.customerId);
+    if (!customerId) return res.status(400).json({ error: 'customerId is required' });
+    const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID });
+    try {
+      const data = await makeRequest('POST', `${NS_RESTLET_URL}?${params.toString()}`,
+        { ...req.body, customerId, action });
+      return res.json(data);
+    } catch (err) {
+      console.error(`Cart ${action} error:`, err.message);
+      return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
+    }
+  });
+});
+
 const NS_ORDER_SCRIPT_ID = process.env.NS_ORDER_SCRIPT_ID;
 const NS_ORDER_DEPLOY_ID = process.env.NS_ORDER_DEPLOY_ID || '1';
 
