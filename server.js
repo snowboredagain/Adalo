@@ -52,6 +52,7 @@ const ALLOWED_SCRIPT_IDS = new Set([
   process.env.NS_AVAILABILITY_SCRIPT_ID,
   process.env.NS_PRICE_SCRIPT_ID,
   process.env.NS_ORDER_SCRIPT_ID,
+  process.env.NS_CART_SCRIPT_ID,
 ]);
 
 // ---------------------------------------------------------------------------
@@ -196,7 +197,7 @@ app.get('/api/customer/verify', requireApiKey, async (req, res) => {
       companyName: data.companyName,
       hasTerms:    data.hasTerms,
       requiresPO:  data.requiresPO,
-    } ]  
+    } ]
   });
 });
 
@@ -226,8 +227,8 @@ app.get('/api/customer/verify', requireApiKey, async (req, res) => {
  */
 app.get('/api/salesorders', requireApiKey, async (req, res) => {
   const { customerId: rawCustomerId, scriptId, deployId, soNumber, limit } = req.query;
-  
-  const customerId = rawCustomerId 
+
+  const customerId = rawCustomerId
     ? String(rawCustomerId)
       .replace(/%2C/g, '')   // URL-encoded comma
       .replace(/,/g, '')     // regular comma
@@ -235,7 +236,7 @@ app.get('/api/salesorders', requireApiKey, async (req, res) => {
       .replace('NSID', '')   // NSID prefix
       .trim()
     : rawCustomerId;
-  
+
   if (!customerId) {
     return res.status(400).json({ error: 'customerId query parameter is required' });
   }
@@ -266,7 +267,7 @@ app.get('/api/salesorders', requireApiKey, async (req, res) => {
 });
 app.get('/api/customer', requireApiKey, async (req, res) => {
   const { customerId: rawCustomerId, scriptId, deployId } = req.query;
-  const customerId = rawCustomerId 
+  const customerId = rawCustomerId
     ? String(rawCustomerId)
       .replace(/%2C/g, '')   // URL-encoded comma
       .replace(/,/g, '')     // regular comma
@@ -274,7 +275,7 @@ app.get('/api/customer', requireApiKey, async (req, res) => {
       .replace('NSID', '')   // NSID prefix
       .trim()
     : rawCustomerId;
-  
+
   if (!customerId) {
     return res.status(400).json({ error: 'customerId query parameter is required' });
   }
@@ -310,7 +311,7 @@ const setCached = (key, data, ttlMs) => {
 
 app.get('/api/classes', requireApiKey, async (req, res) => {
   const { scriptId, deployId, level, parentId } = req.query;
-    
+
   const script = scriptId || NS_CLASSES_SCRIPT_ID;
   const deploy = deployId || NS_CLASSES_DEPLOY_ID;
 
@@ -362,7 +363,7 @@ const NS_PRICE_DEPLOY_ID = process.env.NS_PRICE_DEPLOY_ID || '1';
 
 app.get('/api/items/price', requireApiKey, async (req, res) => {
   const { customerId: rawCustomerId, itemId, scriptId, deployId } = req.query;
-  const customerId = rawCustomerId 
+  const customerId = rawCustomerId
     ? String(rawCustomerId)
       .replace(/%2C/g, '')   // URL-encoded comma
       .replace(/,/g, '')     // regular comma
@@ -409,7 +410,7 @@ app.get('/api/items', requireApiKey, async (req, res) => {
   if (search && search.trim().length < 3) {
     return res.status(400).json({ error: 'Search term must be at least 3 characters' });
   }
-  
+
   const script = scriptId || NS_ITEMS_SCRIPT_ID;
   const deploy = deployId || NS_ITEMS_DEPLOY_ID;
 
@@ -424,11 +425,11 @@ app.get('/api/items', requireApiKey, async (req, res) => {
   if (search) params.set('search', search);
 
   const endpoint = `${NS_RESTLET_URL}?${params.toString()}`;
-  
+
   const cacheKey = `items:${classId}:${page || 1}:${pageSize || 100}:${(search || '').trim().toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return res.json(cached);
-  
+
   try {
     const data = await makeRequest('GET', endpoint);
     setCached(cacheKey, data, 10 * 60 * 1000); // 10 minutes
@@ -439,6 +440,9 @@ app.get('/api/items', requireApiKey, async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Cart (NetSuite Estimate-based) — do not cache these routes
+// ---------------------------------------------------------------------------
 const NS_CART_SCRIPT_ID = process.env.NS_CART_SCRIPT_ID;
 const NS_CART_DEPLOY_ID = process.env.NS_CART_DEPLOY_ID || '1';
 
@@ -449,14 +453,12 @@ const cleanId = (v) => v
 app.get('/api/cart', requireApiKey, async (req, res) => {
   const customerId = cleanId(req.query.customerId);
   if (!/^\d+$/.test(String(customerId || ''))) {
-  return res.status(400).json({
-    error: 'customerId must be numeric',
-    received: req.body.customerId,
-    bodyKeys: Object.keys(req.body || {}),
-  });
+    return res.status(400).json({
+      error: 'customerId must be numeric',
+      received: req.query.customerId,
+    });
   }
-  /**
-  if (!customerId) return res.status(400).json({ error: 'customerId is required' });
+
   const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID, customerId });
   try {
     return res.json(await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`));
@@ -464,20 +466,19 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
     console.error('Cart view error:', err.message);
     return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
   }
-  **/
 });
+
 ['add', 'update', 'remove', 'checkout'].forEach((action) => {
   app.post(`/api/cart/${action}`, requireApiKey, async (req, res) => {
     const customerId = cleanId(req.body.customerId);
     if (!/^\d+$/.test(String(customerId || ''))) {
       return res.status(400).json({
-      error: 'customerId must be numeric',
-      received: req.body.customerId,
-      bodyKeys: Object.keys(req.body || {}),
+        error: 'customerId must be numeric',
+        received: req.body.customerId,
+        bodyKeys: Object.keys(req.body || {}),
       });
     }
-    /**
-    if (!customerId) return res.status(400).json({ error: 'customerId is required' });
+
     const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID });
     try {
       const data = await makeRequest('POST', `${NS_RESTLET_URL}?${params.toString()}`,
@@ -487,55 +488,11 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
       console.error(`Cart ${action} error:`, err.message);
       return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
     }
-    **/
   });
 });
 
-const NS_ORDER_SCRIPT_ID = process.env.NS_ORDER_SCRIPT_ID;
-const NS_ORDER_DEPLOY_ID = process.env.NS_ORDER_DEPLOY_ID || '1';
-
-app.post('/api/order/create', requireApiKey, async (req, res) => {
-  const {
-    customerId,
-    customerEmail,
-    locationId,
-    memo,
-    otherrefnum,
-    isWarranty,
-    model,
-    serial,
-    items,
-    scriptId,
-    deployId,
-  } = req.body;
-
-  if (!customerId || !items) {
-    return res.status(400).json({ error: 'customerId and items are required' });
-  }
-
-  const script = scriptId || NS_ORDER_SCRIPT_ID;
-  const deploy = deployId || NS_ORDER_DEPLOY_ID;
-
-  const params = new URLSearchParams({ script, deploy });
-  const endpoint = `${NS_RESTLET_URL}?${params.toString()}`;
-
-  try {
-    const data = await makeRequest('POST', endpoint, {
-      customerId,
-      customerEmail,
-      memo:        memo        || '',
-      otherrefnum: otherrefnum || '',
-      isWarranty:  isWarranty  || 'false',
-      model:       model       || '',
-      serial:      serial      || '',
-      items:       typeof items === 'string' ? items : JSON.stringify(items),
-    });
-    return res.json(data);
-  } catch (err) {
-    console.error('Order create error:', err.message);
-    return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
-  }
-});
+// NOTE: /api/order/create (old single-call order route) has been removed.
+// Orders are now placed through POST /api/cart/checkout.
 
 // Catch-all for undefined routes
 app.use((req, res) => {
