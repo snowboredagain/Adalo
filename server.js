@@ -461,7 +461,18 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
 
   const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID, customerId });
   try {
-    return res.json(await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`));
+    // return res.json(await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`));                      *** OLD CODE
+    const data = await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`);
+    return res.json({
+      ...data,
+      summary: [{
+        cartSubtotal: data.cartSubtotal,
+        shippingCost: data.shippingCost,
+        taxTotal:     data.taxTotal,
+        cartTotal:    data.cartTotal,
+        lineCount:    Array.isArray(data.lines) ? data.lines.length : 0,
+      }],
+    });
   } catch (err) {
     console.error('Cart view error:', err.message);
     return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
