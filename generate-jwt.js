@@ -206,30 +206,6 @@ function makeRequest(method, endpoint, body = null, extraHeaders = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Main — run directly to test: node netsuite-auth.js
-// Replace the test URL below with your actual RESTlet URL
-// ---------------------------------------------------------------------------
-if (require.main === module) {
-  // Example RESTlet URL — update script and deploy numbers to match yours
-  const testUrl = `https://${CONFIG.accountId}.restlets.api.netsuite.com/app/site/hosting/restlet.nl?script=YOUR_SCRIPT_ID&deploy=1`;
-
-  console.log('Testing NetSuite TBA authentication...');
-  console.log('Account ID:    ', CONFIG.accountId);
-  console.log('Consumer Key:  ', CONFIG.consumerKey.substring(0, 8) + '...');
-  console.log('Token ID:      ', CONFIG.tokenId.substring(0, 8) + '...');
-
-  // Generate and display a sample auth header without making a live request
-  console.log('\n--- Sample Authorization Header ---');
-  const sampleHeader = generateAuthHeader('GET', testUrl);
-  console.log(sampleHeader);
-
-  // Uncomment below to make a live test request once credentials are configured:
-  // makeRequest('GET', testUrl)
-  //   .then(result => console.log('\nSuccess:', JSON.stringify(result, null, 2)))
-  //   .catch(err   => console.error('\nError:', err.message));
-}
-
-// ---------------------------------------------------------------------------
 // Module exports — import in your RESTlet client or other scripts
 // ---------------------------------------------------------------------------
 module.exports = { generateAuthHeader, makeRequest };
