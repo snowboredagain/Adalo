@@ -503,6 +503,35 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
     }
   });
 });
+// Adjust a line's quantity by a delta (+1 / -1). Qty reaching 0 removes the line.
+app.post('/api/cart/adjust', requireApiKey, async (req, res) => {
+  const customerId = cleanId(req.body.customerId);
+  const lineNumber = parseInt(cleanId(req.body.lineNumber), 10);
+  const delta      = parseInt(req.body.delta, 10);
+
+  if (!/^\d+$/.test(String(customerId || '')) || !lineNumber || !delta) {
+    return res.status(400).json({
+      error: 'customerId, lineNumber and delta are required numbers',
+      bodyKeys: Object.keys(req.body || {}),
+    });
+  }
+
+  try {
+    const getParams = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID, customerId });
+    const cart = await makeRequest('GET', `${NS_RESTLET_URL}?${getParams.toString()}`);
+    const line = (cart.lines || []).find((l) => Number(l.lineNumber) === lineNumber);
+    if (!line) return res.status(404).json({ error: 'Line not found', lineNumber });
+
+    const quantity = Math.max(0, Number(line.quantity) + delta);
+    const postParams = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID });
+    const data = await makeRequest('POST', `${NS_RESTLET_URL}?${postParams.toString()}`,
+      { customerId, action: 'update', lineNumber, quantity });
+    return res.json(data);
+  } catch (err) {
+    console.error('Cart adjust error:', err.message);
+    return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
+  }
+});
 
 // NOTE: /api/order/create (old single-call order route) has been removed.
 // Orders are now placed through POST /api/cart/checkout.
