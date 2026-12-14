@@ -448,6 +448,14 @@ const cleanId = (v) => v
 
 app.get('/api/cart', requireApiKey, async (req, res) => {
   const customerId = cleanId(req.query.customerId);
+  if (!/^\d+$/.test(String(customerId || ''))) {
+  return res.status(400).json({
+    error: 'customerId must be numeric',
+    received: req.body.customerId,
+    bodyKeys: Object.keys(req.body || {}),
+  });
+  }
+  /**
   if (!customerId) return res.status(400).json({ error: 'customerId is required' });
   const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID, customerId });
   try {
@@ -456,11 +464,19 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
     console.error('Cart view error:', err.message);
     return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
   }
+  **/
 });
-
 ['add', 'update', 'remove', 'checkout'].forEach((action) => {
   app.post(`/api/cart/${action}`, requireApiKey, async (req, res) => {
     const customerId = cleanId(req.body.customerId);
+    if (!/^\d+$/.test(String(customerId || ''))) {
+      return res.status(400).json({
+      error: 'customerId must be numeric',
+      received: req.body.customerId,
+      bodyKeys: Object.keys(req.body || {}),
+      });
+    }
+    /**
     if (!customerId) return res.status(400).json({ error: 'customerId is required' });
     const params = new URLSearchParams({ script: NS_CART_SCRIPT_ID, deploy: NS_CART_DEPLOY_ID });
     try {
@@ -471,6 +487,7 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
       console.error(`Cart ${action} error:`, err.message);
       return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
     }
+    **/
   });
 });
 
