@@ -463,10 +463,14 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
   try {
     // return res.json(await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`));                      *** OLD CODE
     const data = await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`);
-    const lines = Array.isArray(data.lines) ? data.lines : [];
+    const lines = (Array.isArray(data.lines) ? data.lines : []).map((l) => ({
+      ...l,
+      id: Number(l.cartId) * 100 + Number(l.lineNumber),   // unique per line, e.g. 70868301
+    }));
     const first = lines[0] || {};
     return res.json({
       ...data,
+      lines,
       summary: [{
         lineCount:    lines.length,
         cartSubtotal: first.cartSubtotal || 0,
