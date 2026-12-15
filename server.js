@@ -60,6 +60,14 @@ const ALLOWED_SCRIPT_IDS = new Set([
 // ---------------------------------------------------------------------------
 app.use(express.json());
 
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    console.error('Bad JSON body on', req.path);
+    return res.status(400).json({ error: 'Invalid JSON body', detail: err.message });
+  }
+  next(err);
+});
+
 // Use compression
 const compression = require('compression');
 app.use(compression());
