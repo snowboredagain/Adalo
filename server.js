@@ -488,6 +488,16 @@ app.get('/api/cart', requireApiKey, async (req, res) => {
 ['add', 'update', 'remove', 'checkout'].forEach((action) => {
   app.post(`/api/cart/${action}`, requireApiKey, async (req, res) => {
     const customerId = cleanId(req.body.customerId);
+    if (action === 'checkout') {
+      console.log('Checkout body:', JSON.stringify({
+        otherrefnum: req.body.otherrefnum,
+        memo:        req.body.memo,
+        isWarranty:  req.body.isWarranty,
+        model:       req.body.model,
+        serial:      req.body.serial,
+        keys:        Object.keys(req.body || {}),
+      }));
+    }
     if (!/^\d+$/.test(String(customerId || ''))) {
       return res.status(400).json({
         error: 'customerId must be numeric',
