@@ -58,11 +58,13 @@ const ALLOWED_SCRIPT_IDS = new Set([
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
-app.use(express.json());
+app.use(express.json({
+  verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); },
+}));
 
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') {
-    console.error('Bad JSON body on', req.path);
+    console.error('Bad JSON body on', req.path, '| raw:', String(req.rawBody || '').slice(0, 600));
     return res.status(400).json({ error: 'Invalid JSON body', detail: err.message });
   }
   next(err);
