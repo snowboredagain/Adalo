@@ -458,20 +458,18 @@ app.get('/api/items', requireApiKey, async (req, res) => {
       : (pg.hasMore ? cur + 1 : cur);
 
     const out = {
-      items: (data.items || []).map((it) => ({ ...it, hasMore: !!pg.hasMore })),
-      pagination: [{
-        id:         1,
+      items: (data.items || []).map((it) => ({
+        ...it,
         page:       cur,
         pageSize:   size,
         total:      total != null ? total : 0,
         totalPages: totalPages,
         hasMore:    !!pg.hasMore,
-        count:      (data.items || []).length,
         prevPage:   Math.max(1, cur - 1),
         nextPage:   cur + 1,
-      }],
+      })),
     };
-
+    
     setCached(cacheKey, out, 10 * 60 * 1000); // 10 minutes
     return res.json(out);
   } catch (err) {
