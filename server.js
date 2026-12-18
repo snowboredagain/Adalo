@@ -436,14 +436,28 @@ app.get('/api/items', requireApiKey, async (req, res) => {
 
   const endpoint = `${NS_RESTLET_URL}?${params.toString()}`;
 
-  const cacheKey = `items:${classId}:${page || 1}:${pageSize || 25}:${(search || '').trim().toLowerCase()}`;
+  const cacheKey = `items:${classId || ''}:${page || 1}:${pageSize || 25}:${(search || '').trim().toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return res.json(cached);
 
   try {
     const data = await makeRequest('GET', endpoint);
-    setCached(cacheKey, data, 10 * 60 * 1000); // 10 minutes
-    return res.json(data);
+    const pg  = data.pagination || {};
+    const cur = pg.page || 1;
+    const out = {
+      ...data,
+      items: (data.items || []).map((it) => ({ ...it, hasMore: !!pg.hasMore })),
+      pageInfo: [{
+        id:       1,
+        page:     cur,
+        hasMore:  !!pg.hasMore,
+        count:    (data.items || []).length,
+        prevPage: Math.max(1, cur - 1),
+        nextPage: cur + 1,
+      }],
+    };
+    setCached(cacheKey, out, 10 * 60 * 1000); // 10 minutes
+    return res.json(out);
   } catch (err) {
     console.error('Items error:', err.message);
     return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
