@@ -413,10 +413,10 @@ const NS_ITEMS_DEPLOY_ID = process.env.NS_ITEMS_DEPLOY_ID || '1';
 app.get('/api/items', requireApiKey, async (req, res) => {
   const { classId, page, pageSize, search, scriptId, deployId } = req.query;
 
-  if (!classId) {
-    return res.status(400).json({ error: 'classId query parameter is required' });
+  if (!classId && !(search && search.trim().length >= 3)) {
+    return res.status(400).json({ error: 'Provide a classId, or a search term of at least 3 characters' });
   }
-
+  
   if (search && search.trim().length < 3) {
     return res.status(400).json({ error: 'Search term must be at least 3 characters' });
   }
@@ -427,16 +427,16 @@ app.get('/api/items', requireApiKey, async (req, res) => {
   const params = new URLSearchParams({
     script,
     deploy,
-    classId,
     page:     page     || '1',
-    pageSize: pageSize || '100',
+    pageSize: pageSize || '25',
   });
-
+  if (classId) params.set('classId', classId);
+  
   if (search) params.set('search', search);
 
   const endpoint = `${NS_RESTLET_URL}?${params.toString()}`;
 
-  const cacheKey = `items:${classId}:${page || 1}:${pageSize || 100}:${(search || '').trim().toLowerCase()}`;
+  const cacheKey = `items:${classId}:${page || 1}:${pageSize || 25}:${(search || '').trim().toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return res.json(cached);
 
