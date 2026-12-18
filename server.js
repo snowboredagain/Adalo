@@ -445,15 +445,17 @@ app.get('/api/items', requireApiKey, async (req, res) => {
     const pg  = data.pagination || {};
     const cur = pg.page || 1;
     const out = {
-      ...data,
       items: (data.items || []).map((it) => ({ ...it, hasMore: !!pg.hasMore })),
-      pageInfo: [{
-        id:       1,
-        page:     cur,
-        hasMore:  !!pg.hasMore,
-        count:    (data.items || []).length,
-        prevPage: Math.max(1, cur - 1),
-        nextPage: cur + 1,
+      pagination: [{
+        id:         1,
+        page:       cur,
+        pageSize:   size,
+        total:      total != null ? total : 0,
+        totalPages: totalPages,
+        hasMore:    !!pg.hasMore,
+        count:      (data.items || []).length,
+        prevPage:   Math.max(1, cur - 1),
+        nextPage:   cur + 1,
       }],
     };
     setCached(cacheKey, out, 10 * 60 * 1000); // 10 minutes
