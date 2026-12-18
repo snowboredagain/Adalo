@@ -416,7 +416,7 @@ app.get('/api/items', requireApiKey, async (req, res) => {
   if (!classId && !(search && search.trim().length >= 3)) {
     return res.status(400).json({ error: 'Provide a classId, or a search term of at least 3 characters' });
   }
-  
+
   if (search && search.trim().length < 3) {
     return res.status(400).json({ error: 'Search term must be at least 3 characters' });
   }
@@ -431,19 +431,32 @@ app.get('/api/items', requireApiKey, async (req, res) => {
     pageSize: pageSize || '25',
   });
   if (classId) params.set('classId', classId);
-  
-  if (search) params.set('search', search);
-
-  const endpoint = `${NS_RESTLET_URL}?${params.toString()}`;
+  if (search)  params.set('search', search);
 
   const cacheKey = `items:${classId || ''}:${page || 1}:${pageSize || 25}:${(search || '').trim().toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return res.json(cached);
 
   try {
-    const data = await makeRequest('GET', endpoint);
-    const pg  = data.pagination || {};
-    const cur = pg.page || 1;
+    // Reuse a cached result count for this category/search; otherwise ask NetSuite for it once
+    const countKey    = `count:${classId || ''}:${(search || '').trim().toLowerCase()}`;
+    const cachedCount = getCached(countKey);
+    if (cachedCount === null) params.set('withCount', 'T');
+
+    const data = await makeRequest('GET', `${NS_RESTLET_URL}?${params.toString()}`);
+
+    const pg   = data.pagination || {};
+    const size = parseInt(pg.pageSize || pageSize || 25, 10);
+    const cur  = pg.page || 1;
+
+    let total = pg.total;
+    if (total === null || total === undefined) total = cachedCount;
+    else setCached(countKey, total, 10 * 60 * 1000);
+
+    const totalPages = total != null
+      ? Math.max(1, Math.ceil(total / size))
+      : (pg.hasMore ? cur + 1 : cur);
+
     const out = {
       items: (data.items || []).map((it) => ({ ...it, hasMore: !!pg.hasMore })),
       pagination: [{
@@ -458,6 +471,7 @@ app.get('/api/items', requireApiKey, async (req, res) => {
         nextPage:   cur + 1,
       }],
     };
+
     setCached(cacheKey, out, 10 * 60 * 1000); // 10 minutes
     return res.json(out);
   } catch (err) {
@@ -465,7 +479,6 @@ app.get('/api/items', requireApiKey, async (req, res) => {
     return res.status(502).json({ error: 'NetSuite request failed', detail: err.message });
   }
 });
-
 // ---------------------------------------------------------------------------
 // Cart (NetSuite Estimate-based) — do not cache these routes
 // ---------------------------------------------------------------------------
